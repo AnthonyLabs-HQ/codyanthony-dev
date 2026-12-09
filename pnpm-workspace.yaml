@@ -6,10 +6,12 @@ allowBuilds:
 
 overrides:
   "@cloudflare/vite-plugin": ">=1.42.1"
-  vite: "7.3.5"
+  vite: "7.3.8"
   rollup: ">=4.59.0"
   postcss: ">=8.5.10"
   flatted: ">=3.4.2"
   "minimatch@<4": "3.1.5"
   markdown-it: ">=14.2.0"
   js-yaml: ">=4.2.0 <5"
+  "sharp@<0.35.5": "0.35.6"
+  "smol-toml@<1.8.1": "1.9.1"
