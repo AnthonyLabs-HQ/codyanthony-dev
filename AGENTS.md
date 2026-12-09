@@ -134,6 +134,8 @@ Notable sections of `global.css`:
 - `BaseLayout.astro` sets each page's `og:image` to `ogImagePath(Astro.url.pathname)` from `src/lib/og.ts`. The slug is the page path with segments joined by `__` (`/case-studies/a/b/` → `case-studies__a__b`; `/` → `home`), so the route can reverse it unambiguously.
 - **The route never trusts a caller-supplied title.** It resolves the slug back to a page path, fetches that prerendered page through the `ASSETS` binding, and reads the page's own `og:title`. Malformed slugs and unknown pages return `404` before anything is rendered or written to R2, so only real pages with their real titles can create R2 objects. Any `?title=` query is ignored.
 - The R2 key hashes slug + title, so renaming a page produces a fresh card.
+- **Known advisory, reviewed and accepted (2026-12-09):** `satori` GHSA-wx4j-mvgx-mqwp (improper escaping in generated SVG). `workers-og` 0.0.27 (latest; unmaintained since 2025-06) bundles its own satori 0.15 into `dist/index.js`, so a `satori` override would silence `pnpm audit` without changing the code that runs. Not exploitable here: satori only receives the site's own page titles (the route ignores caller input), and its SVG is rasterized to PNG, never served. The real fix is replacing `workers-og` with `satori/standalone` + `@resvg/resvg-wasm`; do that the next time the OG cards are reworked, with a visual check of the cards.
+- `workers-og` logs `Already initialized. The initWasm() function can be used only once.` on every render after the first in an isolate. It's caught-and-logged noise, not a failure: cards still persist to R2 (verify by `etag` on a repeat request).
 
 ### Deployment
 
