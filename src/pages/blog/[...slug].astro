@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from "astro:content";
 import BlogPostLayout from "../../layouts/BlogPostLayout.astro";
+import { ogImagePath } from "../../lib/og";
 
 export async function getStaticPaths() {
   const entries = await getCollection("blog", ({ data }) => !data.draft);
@@ -23,10 +24,10 @@ const slug = entry.id.replace(/\.(md|mdx)$/, "");
 const readingTime = Math.max(1, Math.round((entry.body?.trim().split(/\s+/).length ?? 0) / 200));
 
 // OG card is generated on demand by /og/[slug].png (rendered + cached to R2 on
-// first scrape), not a committed static file. Pass the post title so the card
-// renders with it; BlogPostLayout uses this for both the og:image meta and the
-// JSON-LD image.
-const ogImage = `/og/${slug}.png?title=${encodeURIComponent(entry.data.title)}`;
+// first scrape), not a committed static file. The route reads the title from
+// this page's own og:title. BlogPostLayout uses this for both the og:image
+// meta and the JSON-LD image.
+const ogImage = ogImagePath(`/blog/${slug}/`);
 ---
 
 <BlogPostLayout

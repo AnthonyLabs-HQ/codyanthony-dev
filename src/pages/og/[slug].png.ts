@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import { ImageResponse, loadGoogleFont } from "workers-og";
+import { pathForOgSlug } from "../../lib/og";
 
 // On-demand: renders a social card per request (then caches it). Not prerendered.
 export const prerender = false;
@@ -10,25 +11,36 @@ const HEIGHT = 630;
 const FONT_FAMILY = "Inter";
 const FONT_WEIGHT = 600;
 const CACHE_CONTROL = "public, max-age=3600";
+const SITE_NAME_SUFFIX = " — Cody Anthony";
 
 /**
- * Tier-1 proof of concept: dynamic Open Graph image generation.
+ * Dynamic Open Graph image generation.
  *
- *   GET /og/<slug>.png?title=<text>
+ *   GET /og/<slug>.png   (slug = page path with segments joined by `__`;
+ *                         see src/lib/og.ts)
  *
- * Flow: derive a content hash from slug+title → if a matching PNG already
- * exists in R2 (`PORTFOLIO_ASSETS`), stream it back; otherwise render the card
- * with `workers-og` (Satori + resvg WASM), persist it to R2 for next time, and
- * return it. Because the cache key includes the title, editing a post's title
- * produces a fresh image instead of serving a stale one.
+ * The route trusts nothing in the request beyond the slug. It resolves the
+ * slug to a prerendered page through the static-assets binding and reads that
+ * page's own `og:title`; any `?title=` query is ignored. Unknown pages return
+ * 404 before anything is rendered or written, so only real pages with their
+ * real titles can create R2 objects.
+ *
+ * Flow: resolve page → derive a content hash from slug+title → if a matching
+ * PNG already exists in R2 (`PORTFOLIO_ASSETS`), stream it back; otherwise
+ * render the card with `workers-og` (Satori + resvg WASM), persist it to R2
+ * for next time, and return it. Because the cache key includes the title,
+ * editing a page's title produces a fresh image instead of a stale one.
  */
 export const GET: APIRoute = async ({ params, url, locals }) => {
-  const slug = params.slug;
-  if (!slug) {
-    return new Response("Not Found", { status: 404 });
+  const pagePath = params.slug ? pathForOgSlug(params.slug) : null;
+  if (!pagePath) {
+    return notFound();
   }
-  const title = url.searchParams.get("title")?.trim() || slug;
-  const key = await cacheKey(slug, title);
+  const title = await pageTitle(pagePath, url);
+  if (!title) {
+    return notFound();
+  }
+  const key = await cacheKey(params.slug as string, title);
 
   // 1. Already generated → serve the stored PNG.
   const cached = await env.PORTFOLIO_ASSETS.get(key);
@@ -55,6 +67,41 @@ export const GET: APIRoute = async ({ params, url, locals }) => {
 
   return pngResponse(png);
 };
+
+function notFound(): Response {
+  return new Response("Not Found", { status: 404 });
+}
+
+/**
+ * Fetch the prerendered page through the static-assets binding (injected by
+ * the Cloudflare adapter's generated config, so it isn't in the typed `Env`)
+ * and return its card title, or null if the page doesn't exist.
+ */
+async function pageTitle(pagePath: string, requestUrl: URL): Promise<string | null> {
+  const assets = (env as unknown as { ASSETS?: { fetch(input: URL): Promise<Response> } })
+    .ASSETS;
+  if (!assets) return null;
+  const res = await assets.fetch(new URL(pagePath, requestUrl.origin));
+  if (res.status !== 200) return null;
+  const html = await res.text();
+  const match = html.match(/<meta\s+property="og:title"\s+content="([^"]*)"/i);
+  if (!match) return null;
+  let title = decodeHtml(match[1]);
+  if (title.endsWith(SITE_NAME_SUFFIX)) {
+    title = title.slice(0, -SITE_NAME_SUFFIX.length);
+  }
+  title = title.trim();
+  return title || null;
+}
+
+function decodeHtml(value: string): string {
+  return value
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
 
 /** R2 object key, namespaced under `og/` and salted with a slug+title hash. */
 async function cacheKey(slug: string, title: string): Promise<string> {

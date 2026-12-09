@@ -26,7 +26,7 @@ Postinstall scripts are deny-by-default in pnpm 10+. The allowlist of build-scri
 
 ## Architecture
 
-Cody Anthony's portfolio — an Astro site (**Astro 6**) deployed to **Cloudflare Workers** via the `@astrojs/cloudflare` adapter (v13, built on `@cloudflare/vite-plugin`). The config is `output: "static"`, so **every page is still statically prerendered by default** — the site is static-first. The adapter only takes over routes that explicitly opt out with `export const prerender = false`. Today that's a single on-demand endpoint: the R2 asset proxy at `/assets/[...path]` (see **R2 asset serving** below). All static pages are served from Cloudflare's edge; only `/assets/*` runs Worker code.
+Cody Anthony's portfolio — an Astro site (**Astro 6**) deployed to **Cloudflare Workers** via the `@astrojs/cloudflare` adapter (v13, built on `@cloudflare/vite-plugin`). The config is `output: "static"`, so **every page is still statically prerendered by default** — the site is static-first. The adapter only takes over routes that explicitly opt out with `export const prerender = false`. Today there are two on-demand endpoints: the R2 asset proxy at `/assets/[...path]` (see **R2 asset serving** below) and the Open Graph card generator at `/og/[slug].png` (see **OG card generation** below). All static pages are served from Cloudflare's edge; only `/assets/*` and `/og/*` run Worker code.
 
 > History: this site was _originally_ pure-static with no adapter/edge compute. The Cloudflare adapter was added to serve build-generated artifacts (blog media, OG images) from R2 same-origin, with room to grow into request-time logic (dynamic OG generation, signed share links, doc-feedback capture). If that roadmap is ever dropped, the adapter can be removed and the site reverts to pure-static.
 
@@ -66,6 +66,7 @@ Top-level pages (Home, About, About-This-Site, Case Studies index) are `.astro` 
 | `/case-studies/`                   | `src/pages/case-studies/index.astro` (bifurcated index — Section 1 Product Content Design + Section 2 Technical Architecture & Reference) |
 | `/case-studies/<category>/<slug>/` | `src/pages/case-studies/[...slug].astro` (dynamic, renders each collection entry through `CaseStudyLayout`)                               |
 | `/assets/<key>`                    | `src/pages/assets/[...path].ts` — **on-demand** (`prerender = false`) R2 proxy; see **R2 asset serving**                                  |
+| `/og/<slug>.png`                   | `src/pages/og/[slug].png.ts` — **on-demand** Open Graph card; see **OG card generation**                                                  |
 
 `trailingSlash: "ignore"` in `astro.config.mjs` — both `/about` and `/about/` resolve. It is **not** `"always"`: the R2 asset proxy serves extensionful URLs like `/assets/blog/og.png`, which must work _without_ a trailing slash (OG `<meta>` images, `<img src>`). Existing trailing-slash page URLs and the `_redirects` rules still resolve; canonical `<link>` tags in `BaseLayout` handle SEO dedup.
 
@@ -126,6 +127,14 @@ Notable sections of `global.css`:
 - Missing object → `404`. On hit, `object.writeHttpMetadata(headers)` maps the stored Content-Type / Cache-Control, and `httpEtag` is copied to the `etag` header.
 - Responses are stored in `caches.open("portfolio-assets")` (the edge Cache API; `caches.default` isn't in Astro's DOM-lib `CacheStorage` type) so repeat hits skip R2. Default `Cache-Control` is a modest `max-age=3600` (not `immutable`) so artifacts regenerated under the same key don't pin stale forever; a producer can set a longer `Cache-Control` on the R2 object to override.
 - Roadmap (why the adapter exists): this endpoint is the foundation for request-time features — dynamic OG-image generation (render → cache-to-R2 → serve), signed/expiring share links, and a doc-feedback capture endpoint.
+
+### OG card generation
+
+`src/pages/og/[slug].png.ts` renders a per-page social card on demand with `workers-og` (Satori + resvg WASM) and caches the PNG in R2 under `og/`.
+
+- `BaseLayout.astro` sets each page's `og:image` to `ogImagePath(Astro.url.pathname)` from `src/lib/og.ts`. The slug is the page path with segments joined by `__` (`/case-studies/a/b/` → `case-studies__a__b`; `/` → `home`), so the route can reverse it unambiguously.
+- **The route never trusts a caller-supplied title.** It resolves the slug back to a page path, fetches that prerendered page through the `ASSETS` binding, and reads the page's own `og:title`. Malformed slugs and unknown pages return `404` before anything is rendered or written to R2, so only real pages with their real titles can create R2 objects. Any `?title=` query is ignored.
+- The R2 key hashes slug + title, so renaming a page produces a fresh card.
 
 ### Deployment
 
