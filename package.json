@@ -16,25 +16,25 @@
   },
   "dependencies": {
     "@astrojs/cloudflare": "13.7.0",
-    "@astrojs/mdx": "^6.0.1",
-    "@astrojs/rss": "^4.0.19",
-    "@astrojs/sitemap": "^3.7.3",
+    "@astrojs/mdx": "^6.0.3",
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.7",
     "astro": "^6.4.8",
-    "globals": "^17.6.0",
-    "sharp": "^0.35.0",
+    "globals": "^17.15.0",
+    "sharp": "^0.35.6",
     "workers-og": "^0.0.27"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.9",
-    "@eslint/js": "^9.39.2",
-    "@typescript-eslint/eslint-plugin": "^8.60.1",
-    "@typescript-eslint/parser": "^8.60.1",
-    "eslint": "^9.39.2",
+    "@astrojs/check": "^0.9.12",
+    "@eslint/js": "^9.39.5",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "eslint": "^9.39.5",
     "eslint-plugin-astro": "^1.7.0",
-    "eslint-plugin-mdx": "^3.8.1",
+    "eslint-plugin-mdx": "^3.10.1",
     "markdownlint-cli2": "^0.22.1",
-    "puppeteer": "^25.1.0",
+    "puppeteer": "^25.19.0",
     "typescript": "^6.0.3",
-    "wrangler": "^4.103.0"
+    "wrangler": "^4.171.1"
   }
 }
