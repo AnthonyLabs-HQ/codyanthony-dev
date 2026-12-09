@@ -15,9 +15,9 @@ The XML format was feature-rich but required specialized tooling knowledge, whic
 
 I ran the program as a pilot that expanded by proving value at each step:
 
-- **ROSA.** Researched and proposed AsciiDoc, established ROSA as the first AsciiDoc pilot for AWS documentation, and built a framework for safe contributions from PMs and engineers. ROSA has stayed in AsciiDoc since.
+- **ROSA.** Researched and proposed AsciiDoc, established ROSA as the pilot, and built a framework for safe contributions from PMs and engineers.
 - **EKS.** Supported the EKS team's adoption with conversion testing, troubleshooting, and authoring best-practices documentation. I also collaborated with the platform engineering team to add XML entity support for AsciiDoc so standard AWS entities carried over. EKS non-writer contributions to documentation rose about 25% after adoption.
-- **SAP on AWS.** Converted six guides and set up a self-service model so the team maintains its own content, with review gates preserving quality.
+- **SAP on AWS.** Converted five guides and set up a self-service model so the team maintains its own content, with review gates preserving quality.
 - **Regulated and air-gapped regions (later 2025).** Converted hundreds of files, including more than 296 in a single quarter, with human-in-the-loop validation for compliance and technical accuracy.
 
 ## AI-assisted conversion tooling
